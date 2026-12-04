@@ -1,7 +1,17 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"net/http"
+)
+
+func home_page(page http.ResponseWriter, r *http.Request) {
+	fmt.Fprintf(page, "Hello site!")
+
+}
 
 func main() {
-	fmt.Println("Hello world")
+	http.HandleFunc("/", home_page)
+	http.ListenAndServe(":4200", nil)
+
 }
