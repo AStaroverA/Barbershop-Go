@@ -55,11 +55,21 @@ func appointments_page(w http.ResponseWriter, r *http.Request) {
 	var appointments []Appointment
 	query := db.Preload("User").Preload("Service").Preload("Employee")
 
-	if roleCookie != nil && roleCookie.Value == "admin" {
+	role := "client"
+	if roleCookie != nil {
+		role = roleCookie.Value
+	}
+
+	if role == "admin" {
 		query.Find(&appointments)
 	} else {
 		userID, _ := strconv.Atoi(idCookie.Value)
 		query.Where("user_id = ?", userID).Find(&appointments)
+	}
+
+	data := map[string]interface{}{
+		"Appointments": appointments,
+		"Role":         role,
 	}
 
 	tmpl, err := template.ParseFiles("templates/appointments.html")
@@ -67,7 +77,7 @@ func appointments_page(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), 500)
 		return
 	}
-	err = tmpl.Execute(w, appointments)
+	err = tmpl.Execute(w, data)
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
@@ -98,6 +108,115 @@ func loginPage(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/appointments", http.StatusSeeOther)
 }
 
+func newAppointmentPage(w http.ResponseWriter, r *http.Request) {
+	var users []User
+	var services []Service
+	var employees []Employee
+
+	db.Where("user_role = ?", "client").Find(&users)
+	db.Find(&services)
+	db.Find(&employees)
+
+	data := map[string]interface{}{
+		"Users":     users,
+		"Services":  services,
+		"Employees": employees,
+	}
+	tmpl, err := template.ParseFiles("templates/appointment_form.html")
+	if err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+	tmpl.Execute(w, data)
+}
+
+func createAppointment(w http.ResponseWriter, r *http.Request) {
+	if r.Method != "POST" {
+		http.Redirect(w, r, "/appointments/new", http.StatusSeeOther)
+		return
+	}
+
+	userID, _ := strconv.Atoi(r.FormValue("user_id"))
+	serviceID, _ := strconv.Atoi(r.FormValue("service_id"))
+	employeeID, _ := strconv.Atoi(r.FormValue("employee_id"))
+	datetimeStr := r.FormValue("datetime")
+
+	dt, err := time.Parse("2006-01-02T15:04", datetimeStr)
+	if err != nil {
+		http.Error(w, "Неверный формат даты и времени", http.StatusBadRequest)
+		return
+	}
+
+	db.Create(&Appointment{
+		UserID:              uint(userID),
+		ServiceID:           uint(serviceID),
+		EmployeeID:          uint(employeeID),
+		AppointmentDateTime: dt,
+	})
+
+	http.Redirect(w, r, "/appointments", http.StatusSeeOther)
+}
+
+func deleteAppointment(w http.ResponseWriter, r *http.Request) {
+	id, _ := strconv.Atoi(r.FormValue("id"))
+	db.Delete(&Appointment{}, id)
+	http.Redirect(w, r, "/appointments", http.StatusSeeOther)
+}
+
+func editAppointmentPage(w http.ResponseWriter, r *http.Request) {
+	id, _ := strconv.Atoi(r.URL.Query().Get("id"))
+	var appointment Appointment
+	db.First(&appointment, id)
+	var users []User
+	var services []Service
+	var employees []Employee
+	db.Where("user_role = ?", "client").Find(&users)
+	db.Find(&services)
+	db.Find(&employees)
+
+	data := map[string]interface{}{
+		"Appointment": appointment,
+		"Users":       users,
+		"Services":    services,
+		"Employees":   employees,
+	}
+
+	tmpl, err := template.ParseFiles("templates/appointment_edit.html")
+	if err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+	tmpl.Execute(w, data)
+}
+
+func updateAppointment(w http.ResponseWriter, r *http.Request) {
+	if r.Method != "POST" {
+		http.Redirect(w, r, "/appointments", http.StatusSeeOther)
+		return
+	}
+
+	id, _ := strconv.Atoi(r.FormValue("id"))
+	userID, _ := strconv.Atoi(r.FormValue("user_id"))
+	serviceID, _ := strconv.Atoi(r.FormValue("service_id"))
+	employeeID, _ := strconv.Atoi(r.FormValue("employee_id"))
+	datetimeStr := r.FormValue("datetime")
+
+	dt, err := time.Parse("2006-01-02T15:04", datetimeStr)
+	if err != nil {
+		http.Error(w, "Неверный формат даты и времени", http.StatusBadRequest)
+		return
+	}
+
+	db.Model(&Appointment{}).Where("appointment_id = ?", id).Updates(map[string]interface{}{
+		"user_id":               uint(userID),
+		"service_id":            uint(serviceID),
+		"employee_id":           uint(employeeID),
+		"appointment_date_time": dt,
+	})
+
+	http.Redirect(w, r, "/appointments", http.StatusSeeOther)
+}
+
 func AuthRequired(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		cookie, err := r.Cookie("user_id")
@@ -123,6 +242,11 @@ func AdminOnly(next http.HandlerFunc) http.HandlerFunc {
 func handleRequest() {
 	http.HandleFunc("/", home_page)
 	http.HandleFunc("/appointments", AuthRequired(appointments_page))
+	http.HandleFunc("/appointments/new", AuthRequired(AdminOnly(newAppointmentPage)))
+	http.HandleFunc("/appointments/create", AuthRequired(AdminOnly(createAppointment)))
+	http.HandleFunc("/appointments/delete", AuthRequired(AdminOnly(deleteAppointment)))
+	http.HandleFunc("/appointments/edit", AuthRequired(AdminOnly(editAppointmentPage)))
+	http.HandleFunc("/appointments/update", AuthRequired(AdminOnly(updateAppointment)))
 	http.HandleFunc("/login", loginPage)
 	log.Fatal(http.ListenAndServe(":4200", nil))
 }

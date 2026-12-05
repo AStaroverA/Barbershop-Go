@@ -7,6 +7,10 @@
 </head>
 <body>
     <h1>Appointments list</h1>
+    {{if eq $.Role "admin"}}
+    <p><a href="/appointments/new">+ Добавить запись</a></p>
+    {{end}}
+    <p><a href="/logout">Выйти</a></p>
     <table border="1" cellpadding="6">
         <tr>
             <th>Client</th>
@@ -14,12 +18,22 @@
             <th>Employee</th>
             <th>Date and Time</th>
         </tr>
-        {{range .}}
+        {{range .Appointments}}
         <tr>
             <td title="Phone: {{.User.UserPhone}}">{{.User.UserName}}</td>
             <td title="Price: {{.Service.ServicePrice}}">{{.Service.ServiceName}}</td>
             <td title="Phone: {{.Employee.EmployeePhone}}">{{.Employee.EmployeeName}}</td>
             <td>{{.AppointmentDateTime.Format "02.01.2006 15:04"}}</td>
+            <td>
+                {{if eq $.Role "admin"}}
+                <a href="/appointments/edit?id={{.AppointmentID}}">Редактировать</a>
+                |
+                <form method="POST" action="/appointments/delete" style="display:inline">
+                    <input type="hidden" name="id" value="{{.AppointmentID}}">
+                    <button type="submit">Удалить</button>
+                </form>
+                {{end}}
+            </td>
         </tr>
         {{end}}
     </table>

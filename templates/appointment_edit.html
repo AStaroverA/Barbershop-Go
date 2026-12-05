@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Редактировать запись</title></head>
+<body>
+    <h1>Редактировать запись #{{.Appointment.AppointmentID}}</h1>
+    <form method="POST" action="/appointments/update">
+        <input type="hidden" name="id" value="{{.Appointment.AppointmentID}}">
+
+        <label>Клиент:
+            <select name="user_id" required>
+                {{range .Users}}
+                <option value="{{.UserID}}" {{if eq .UserID $.Appointment.UserID}}selected{{end}}>{{.UserName}}</option>
+                {{end}}
+            </select>
+        </label><br><br>
+
+        <label>Услуга:
+            <select name="service_id" required>
+                {{range .Services}}
+                <option value="{{.ServiceID}}" {{if eq .ServiceID $.Appointment.ServiceID}}selected{{end}}>{{.ServiceName}}</option>
+                {{end}}
+            </select>
+        </label><br><br>
+
+        <label>Работник:
+            <select name="employee_id" required>
+                {{range .Employees}}
+                <option value="{{.EmployeeID}}" {{if eq .EmployeeID $.Appointment.EmployeeID}}selected{{end}}>{{.EmployeeName}}</option>
+                {{end}}
+            </select>
+        </label><br><br>
+
+        <label>Дата и время:
+            <input type="datetime-local" name="datetime" value="{{.Appointment.AppointmentDateTime.Format "2006-01-02T15:04"}}" required>
+        </label><br><br>
+
+        <button type="submit">Сохранить</button>
+        <a href="/appointments">Отмена</a>
+    </form>
+</body>
+</html>

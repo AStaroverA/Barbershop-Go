@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Новая запись</title></head>
+<body>
+    <h1>Добавить запись</h1>
+    <form method="POST" action="/appointments/create">
+        <label>Клиент:
+            <select name="user_id" required>
+                {{range .Users}}
+                <option value="{{.UserID}}">{{.UserName}} ({{.UserPhone}})</option>
+                {{end}}
+            </select>
+        </label><br><br>
+
+        <label>Услуга:
+            <select name="service_id" required>
+                {{range .Services}}
+                <option value="{{.ServiceID}}">{{.ServiceName}} — {{.ServicePrice}} руб.</option>
+                {{end}}
+            </select>
+        </label><br><br>
+
+        <label>Работник:
+            <select name="employee_id" required>
+                {{range .Employees}}
+                <option value="{{.EmployeeID}}">{{.EmployeeName}}</option>
+                {{end}}
+            </select>
+        </label><br><br>
+
+        <label>Дата и время:
+            <input type="datetime-local" name="datetime" required>
+        </label><br><br>
+
+        <button type="submit">Создать</button>
+        <a href="/appointments">Отмена</a>
+    </form>
+</body>
+</html>
