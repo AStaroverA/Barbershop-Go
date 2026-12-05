@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/glebarez/sqlite"
@@ -38,9 +39,9 @@ type Appointment struct {
 	EmployeeID          uint
 	AppointmentDateTime time.Time
 
-	User     User     `gorm:"foreignKey:UserID"`
-	Service  Service  `gorm:"foreignKey:ServiceID"`
-	Employee Employee `gorm:"foreignKey:EmployeeID"`
+	User     User     `gorm:"foreignKey:UserID;references:UserID"`
+	Service  Service  `gorm:"foreignKey:ServiceID;references:ServiceID"`
+	Employee Employee `gorm:"foreignKey:EmployeeID;references:EmployeeID"`
 }
 
 func home_page(w http.ResponseWriter, r *http.Request) {
@@ -48,19 +49,17 @@ func home_page(w http.ResponseWriter, r *http.Request) {
 }
 
 func appointments_page(w http.ResponseWriter, r *http.Request) {
+	roleCookie, _ := r.Cookie("role")
+	idCookie, _ := r.Cookie("user_id")
+
 	var appointments []Appointment
+	query := db.Preload("User").Preload("Service").Preload("Employee")
 
-	db.Debug().Preload("User").Preload("Service").Preload("Employee").Find(&appointments)
-
-	if len(appointments) > 0 {
-		log.Printf("Данные из БД: ID юзера в записи = %d, Имя юзера = '%s', Услуга = '%s', Работник = '%s'\n",
-			appointments[0].UserID,
-			appointments[0].User.UserName,
-			appointments[0].Service.ServiceName,
-			appointments[0].Employee.EmployeeName,
-		)
+	if roleCookie != nil && roleCookie.Value == "admin" {
+		query.Find(&appointments)
 	} else {
-		log.Println("Внимание: таблица appointments пуста!")
+		userID, _ := strconv.Atoi(idCookie.Value)
+		query.Where("user_id = ?", userID).Find(&appointments)
 	}
 
 	tmpl, err := template.ParseFiles("templates/appointments.html")
@@ -150,10 +149,15 @@ func setTestData() {
 
 	service1 := Service{ServiceName: "Haircut", ServicePrice: "500"}
 	user1 := User{UserName: "Ivan1", UserPhone: "+79001111111", UserRole: "client", UserPassword: "111111"}
+	user2 := User{UserName: "Ivan2", UserPhone: "+79002222222", UserRole: "client", UserPassword: "222222"}
+	user3 := User{UserName: "Adam1", UserPhone: "+79211111111", UserRole: "admin", UserPassword: "111111"}
+
 	employee1 := Employee{EmployeeName: "Petr1", EmployeePhone: "+79151111111"}
 
 	db.Create(&service1)
 	db.Create(&user1)
+	db.Create(&user2)
+	db.Create(&user3)
 	db.Create(&employee1)
 
 	db.Create(&Appointment{
@@ -162,7 +166,14 @@ func setTestData() {
 		EmployeeID:          employee1.EmployeeID,
 		AppointmentDateTime: time.Now().Add(24 * time.Hour),
 	})
-
+	log.Printf("Before second appointment: user2.ID=%d, service1.ID=%d, employee1.ID=%d",
+		user2.UserID, service1.ServiceID, employee1.EmployeeID)
+	db.Create(&Appointment{
+		UserID:              user2.UserID,
+		ServiceID:           service1.ServiceID,
+		EmployeeID:          employee1.EmployeeID,
+		AppointmentDateTime: time.Now().Add(25 * time.Hour),
+	})
 	log.Printf("Test data seeded: UserID=%d, ServiceID=%d, EmployeeID=%d\n", user1.UserID, service1.ServiceID, employee1.EmployeeID)
 }
 

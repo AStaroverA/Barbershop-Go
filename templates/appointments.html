@@ -19,7 +19,7 @@
             <td title="Phone: {{.User.UserPhone}}">{{.User.UserName}}</td>
             <td title="Price: {{.Service.ServicePrice}}">{{.Service.ServiceName}}</td>
             <td title="Phone: {{.Employee.EmployeePhone}}">{{.Employee.EmployeeName}}</td>
-            <td>{{.AppointmentDateTime}}</td>
+            <td>{{.AppointmentDateTime.Format "02.01.2006 15:04"}}</td>
         </tr>
         {{end}}
     </table>
