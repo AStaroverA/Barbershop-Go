@@ -110,6 +110,17 @@ func AuthRequired(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+func AdminOnly(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		cookie, err := r.Cookie("role")
+		if err != nil || cookie.Value != "admin" {
+			http.Error(w, "Доступ запрещён", http.StatusForbidden)
+			return
+		}
+		next(w, r)
+	}
+}
+
 func handleRequest() {
 	http.HandleFunc("/", home_page)
 	http.HandleFunc("/appointments", AuthRequired(appointments_page))
