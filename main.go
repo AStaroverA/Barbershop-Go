@@ -99,9 +99,20 @@ func loginPage(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/appointments", http.StatusSeeOther)
 }
 
+func AuthRequired(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		cookie, err := r.Cookie("user_id")
+		if err != nil || cookie.Value == "" {
+			http.Redirect(w, r, "/login", http.StatusSeeOther)
+			return
+		}
+		next(w, r)
+	}
+}
+
 func handleRequest() {
 	http.HandleFunc("/", home_page)
-	http.HandleFunc("/appointments", appointments_page)
+	http.HandleFunc("/appointments", AuthRequired(appointments_page))
 	http.HandleFunc("/login", loginPage)
 	log.Fatal(http.ListenAndServe(":4200", nil))
 }
