@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Appointments</title>
+</head>
+<body>
+    <h1>Appointments list</h1>
+    <table border="1" cellpadding="6">
+        <tr>
+            <th>Client</th>
+            <th>Service</th>
+            <th>Employee</th>
+            <th>Date and Time</th>
+        </tr>
+        {{range .}}
+        <tr>
+            <td title="Phone: {{.User.UserPhone}}">{{.User.UserName}}</td>
+            <td title="Price: {{.Service.ServicePrice}}">{{.Service.ServiceName}}</td>
+            <td title="Phone: {{.Employee.EmployeePhone}}">{{.Employee.EmployeeName}}</td>
+            <td>{{.AppointmentDateTime}}</td>
+        </tr>
+        {{end}}
+    </table>
+</body>
+</html>

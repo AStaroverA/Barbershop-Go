@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"html/template"
 	"log"
 	"net/http"
 	"time"
@@ -11,7 +12,7 @@ import (
 )
 
 type User struct {
-	UserID       uint
+	UserID       uint `gorm:"primaryKey"`
 	UserRole     string
 	UserPassword string
 	UserName     string
@@ -19,37 +20,90 @@ type User struct {
 }
 
 type Employee struct {
-	EmployeeID    uint
+	EmployeeID    uint `gorm:"primaryKey"`
 	EmployeeName  string
 	EmployeePhone string
 }
 
 type Service struct {
-	ServiceID    uint
+	ServiceID    uint `gorm:"primaryKey"`
 	ServiceName  string
 	ServicePrice string
 }
 
 type Appointment struct {
-	AppointmentID       uint
+	AppointmentID       uint `gorm:"primaryKey"`
 	UserID              uint
 	ServiceID           uint
 	EmployeeID          uint
 	AppointmentDateTime time.Time
+
+	User     User     `gorm:"foreignKey:UserID"`
+	Service  Service  `gorm:"foreignKey:ServiceID"`
+	Employee Employee `gorm:"foreignKey:EmployeeID"`
 }
 
 func home_page(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "Hello site!")
 }
 
-func services_page(w http.ResponseWriter, r *http.Request) {
-	fmt.Fprintf(w, "Hello services!")
+func appointments_page(w http.ResponseWriter, r *http.Request) {
+	var appointments []Appointment
+
+	db.Debug().Preload("User").Preload("Service").Preload("Employee").Find(&appointments)
+
+	if len(appointments) > 0 {
+		log.Printf("Данные из БД: ID юзера в записи = %d, Имя юзера = '%s', Услуга = '%s', Работник = '%s'\n",
+			appointments[0].UserID,
+			appointments[0].User.UserName,
+			appointments[0].Service.ServiceName,
+			appointments[0].Employee.EmployeeName,
+		)
+	} else {
+		log.Println("Внимание: таблица appointments пуста!")
+	}
+
+	tmpl, err := template.ParseFiles("templates/appointments.html")
+	if err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+	err = tmpl.Execute(w, appointments)
+	if err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+}
+
+func loginPage(w http.ResponseWriter, r *http.Request) {
+	if r.Method == "GET" {
+		tmpl, err := template.ParseFiles("templates/login.html")
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
+		tmpl.Execute(w, nil)
+		return
+	}
+	username := r.FormValue("username")
+	password := r.FormValue("password")
+
+	var user User
+	result := db.Where("user_name = ?", username).First(&user)
+	if result.Error != nil || user.UserPassword != password {
+		http.Error(w, "Неверное имя или пароль", http.StatusUnauthorized)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: "user_id", Value: fmt.Sprintf("%d", user.UserID), Path: "/", MaxAge: 86400, HttpOnly: true})
+	http.SetCookie(w, &http.Cookie{Name: "role", Value: user.UserRole, Path: "/", MaxAge: 86400, HttpOnly: true})
+	http.Redirect(w, r, "/appointments", http.StatusSeeOther)
 }
 
 func handleRequest() {
 	http.HandleFunc("/", home_page)
-	http.HandleFunc("/services", services_page)
-	http.ListenAndServe(":4200", nil)
+	http.HandleFunc("/appointments", appointments_page)
+	http.HandleFunc("/login", loginPage)
+	log.Fatal(http.ListenAndServe(":4200", nil))
 }
 
 func initDB() {
@@ -71,11 +125,23 @@ func setTestData() {
 	if count > 0 {
 		return
 	}
-	db.Create(&Service{ServiceName: "Haircut", ServicePrice: "500"})
-	db.Create(&Service{ServiceName: "Coloring", ServicePrice: "1500"})
-	db.Create(&User{UserName: "Ivan1", UserPhone: "+79001111111", UserRole: "client", UserPassword: "111111"})
-	db.Create(&Employee{EmployeeName: "Petr1", EmployeePhone: "+79151111111"})
-	log.Println("Test data seeded")
+
+	service1 := Service{ServiceName: "Haircut", ServicePrice: "500"}
+	user1 := User{UserName: "Ivan1", UserPhone: "+79001111111", UserRole: "client", UserPassword: "111111"}
+	employee1 := Employee{EmployeeName: "Petr1", EmployeePhone: "+79151111111"}
+
+	db.Create(&service1)
+	db.Create(&user1)
+	db.Create(&employee1)
+
+	db.Create(&Appointment{
+		UserID:              user1.UserID,
+		ServiceID:           service1.ServiceID,
+		EmployeeID:          employee1.EmployeeID,
+		AppointmentDateTime: time.Now().Add(24 * time.Hour),
+	})
+
+	log.Printf("Test data seeded: UserID=%d, ServiceID=%d, EmployeeID=%d\n", user1.UserID, service1.ServiceID, employee1.EmployeeID)
 }
 
 var db *gorm.DB
